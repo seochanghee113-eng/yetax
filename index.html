@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025년 연말정산 미리보기 계산기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        .form-label {
+            @apply text-gray-700 font-medium text-sm;
+        }
+        .form-input {
+            @apply w-full mt-1 p-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-right;
+        }
+        .form-unit {
+            @apply absolute right-3 top-1/2 -translate-y-1/2 text-gray-500;
+        }
+        .card {
+            @apply bg-white p-6 rounded-xl shadow-lg mb-6;
+        }
+        .card-title {
+            @apply text-xl font-bold text-gray-800 mb-4 pb-2 border-b-2 border-gray-200;
+        }
+        .result-item {
+            @apply flex justify-between items-center py-3 px-4 rounded-lg;
+        }
+        .result-label {
+            @apply font-semibold text-gray-600;
+        }
+        .result-value {
+            @apply font-bold text-lg text-gray-800;
+        }
+        .tip-item {
+            @apply bg-blue-50 p-4 rounded-lg flex items-start space-x-3;
+        }
+        .tip-icon {
+            @apply w-6 h-6 text-blue-500 flex-shrink-0 mt-1;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 sm:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-indigo-600">2025년 연말정산 미리보기</h1>
+            <p class="text-gray-600 mt-2">최신 세법(2025년 귀속 기준)을 적용하여 예상 환급금을 계산하고 절세 팁을 확인하세요.</p>
+        </header>
+
+        <main id="calculator-app">
+            <!-- 기본 정보 입력 -->
+            <section class="card">
+                <h2 class="card-title">1. 기본 정보</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="gross-income" class="form-label">총 급여액</label>
+                        <div class="relative">
+                            <input type="number" id="gross-income" class="form-input" placeholder="50,000,000" value="70000000">
+                            <span class="form-unit">원</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="prepaid-tax" class="form-label">기납부세액 (원천징수된 소득세)</label>
+                        <div class="relative">
+                            <input type="number" id="prepaid-tax" class="form-input" placeholder="3,000,000" value="3000000">
+                            <span class="form-unit">원</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 인적공제 (부양가족) -->
+            <section class="card">
+                <h2 class="card-title">2. 인적공제 (부양가족)</h2>
+                <div id="dependents-list" class="space-y-3 mb-4">
+                    <!-- 부양가족 목록 -->
+                </div>
+                <button id="add-dependent-btn" class="w-full bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-md transition duration-300">
+                    + 부양가족 추가
+                </button>
+                <div id="dependent-form" class="hidden mt-4 p-4 border border-gray-200 rounded-md bg-gray-50 space-y-4">
+                     <p class="text-sm text-gray-600 mb-4">
+                        소득 기준: 연간 총소득 100만원 이하 (근로소득만 있는 경우 총급여 500만원 이하)인 경우에만 공제 대상입니다.
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label for="dep-relation" class="form-label">관계</label>
+                            <select id="dep-relation" class="w-full mt-1 p-2 border border-gray-300 rounded-md shadow-sm">
+                                <option value="spouse">배우자</option>
+                                <option value="child">자녀</option>
+                                <option value="parent">직계존속</option>
+                                <option value="sibling">형제자매</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="dep-age" class="form-label">만 나이</label>
+                            <input type="number" id="dep-age" class="form-input !text-left" placeholder="30">
+                        </div>
+                        <div>
+                            <label for="dep-income" class="form-label">연간 총소득액</label>
+                            <div class="relative">
+                               <input type="number" id="dep-income" class="form-input" placeholder="0">
+                               <span class="form-unit">원</span>
+                            </div>
+                        </div>
+                    </div>
+                     <div class="flex items-center space-x-4">
+                        <div class="flex items-center">
+                            <input id="dep-disabled" type="checkbox" class="h-4 w-4 text-indigo-600 border-gray-300 rounded">
+                            <label for="dep-disabled" class="ml-2 block text-sm text-gray-900">장애인</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input id="dep-single-parent" type="checkbox" class="h-4 w-4 text-indigo-600 border-gray-300 rounded">
+                            <label for="dep-single-parent" class="ml-2 block text-sm text-gray-900">한부모</label>
+                        </div>
+                    </div>
+                    <div class="flex justify-end space-x-2">
+                        <button id="save-dependent-btn" class="bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-indigo-700 transition">저장</button>
+                        <button id="cancel-dependent-btn" class="bg-gray-500 text-white font-semibold py-2 px-4 rounded-md hover:bg-gray-600 transition">취소</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 공제항목 입력 -->
+            <section class="card">
+                <h2 class="card-title">3. 소득공제 및 세액공제 항목 입력</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- 국민연금/건강보험 -->
+                    <div class="space-y-4 p-4 bg-gray-50 rounded-lg">
+                        <h3 class="font-bold text-gray-700">국민연금 & 보험료</h3>
+                        <div>
+                            <label for="national-pension" class="form-label">국민연금 납부액</label>
+                             <div class="relative"><input type="number" id="national-pension" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                        <div>
+                            <label for="health-insurance" class="form-label">건강/고용보험 납부액</label>
+                            <div class="relative"><input type="number" id="health-insurance" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                        <div>
+                            <label for="general-insurance" class="form-label">보장성 보험료</label>
+                             <div class="relative"><input type="number" id="general-insurance" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                    </div>
+
+                    <!-- 의료비/교육비 -->
+                     <div class="space-y-4 p-4 bg-gray-50 rounded-lg">
+                        <h3 class="font-bold text-gray-700">의료비 & 교육비</h3>
+                        <div>
+                            <label for="medical-expenses" class="form-label">의료비</label>
+                             <div class="relative"><input type="number" id="medical-expenses" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                        <div>
+                            <label for="education-expenses" class="form-label">교육비</label>
+                             <div class="relative"><input type="number" id="education-expenses" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                    </div>
+
+                     <!-- 기부금/연금저축 -->
+                    <div class="space-y-4 p-4 bg-gray-50 rounded-lg">
+                        <h3 class="font-bold text-gray-700">기부금 & 연금저축</h3>
+                        <div>
+                            <label for="donations" class="form-label">기부금</label>
+                            <div class="relative"><input type="number" id="donations" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                        <div>
+                            <label for="pension-savings" class="form-label">연금저축/IRP 납부액</label>
+                            <div class="relative"><input type="number" id="pension-savings" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                    </div>
+                </div>
+                 <div class="mt-6 p-4 bg-gray-50 rounded-lg">
+                    <h3 class="font-bold text-gray-700 mb-2">신용카드 등 사용액</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label for="credit-card" class="form-label">신용카드</label>
+                             <div class="relative"><input type="number" id="credit-card" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                        <div>
+                            <label for="debit-card" class="form-label">직불/선불카드, 현금영수증</label>
+                            <div class="relative"><input type="number" id="debit-card" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                        <div>
+                            <label for="market-transport" class="form-label">전통시장/대중교통</label>
+                            <div class="relative"><input type="number" id="market-transport" class="form-input" placeholder="0"><span class="form-unit">원</span></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <div class="flex justify-center my-8">
+                <button id="calculate-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 px-16 rounded-lg shadow-lg transform hover:scale-105 transition duration-300 text-lg">
+                    계산하기
+                </button>
+            </div>
+
+            <!-- 계산 결과 -->
+            <section id="result-section" class="hidden">
+                <div class="card bg-indigo-50 border-2 border-indigo-200">
+                    <h2 class="card-title text-indigo-800">📊 연말정산 계산 결과</h2>
+                    <div class="space-y-2">
+                        <div class="result-item bg-white">
+                            <span class="result-label">총 급여액</span>
+                            <span id="res-gross-income" class="result-value"></span>
+                        </div>
+                         <div class="result-item bg-white">
+                            <span class="result-label">근로소득공제</span>
+                            <span id="res-earned-income-deduction" class="result-value text-red-500"></span>
+                        </div>
+                        <div class="result-item bg-white">
+                            <span class="result-label">근로소득금액</span>
+                            <span id="res-earned-income" class="result-value"></span>
+                        </div>
+                         <div class="result-item bg-white">
+                            <span class="result-label">소득공제 합계</span>
+                            <span id="res-total-income-deduction" class="result-value text-red-500"></span>
+                        </div>
+                         <div class="result-item bg-white">
+                            <span class="result-label">과세표준</span>
+                            <span id="res-tax-base" class="result-value"></span>
+                        </div>
+                        <div class="result-item bg-white">
+                            <span class="result-label">산출세액</span>
+                            <span id="res-calculated-tax" class="result-value"></span>
+                        </div>
+                        <div class="result-item bg-white">
+                            <span class="result-label">세액공제 합계</span>
+                            <span id="res-total-tax-credit" class="result-value text-red-500"></span>
+                        </div>
+                         <div class="result-item bg-white">
+                            <span class="result-label">결정세액</span>
+                            <span id="res-final-tax" class="result-value text-blue-600"></span>
+                        </div>
+                        <div class="result-item bg-white">
+                            <span class="result-label">기납부세액</span>
+                            <span id="res-prepaid-tax" class="result-value"></span>
+                        </div>
+                    </div>
+                    <div id="final-result-box" class="mt-6 p-6 text-center rounded-lg">
+                        <p id="final-result-label" class="text-xl font-bold"></p>
+                        <p id="final-result-amount" class="text-4xl font-extrabold"></p>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- 절세팁 -->
+            <section id="tips-section" class="hidden">
+                 <div class="card">
+                     <h2 class="card-title">💡 2025년 맞춤형 절세 팁</h2>
+                     <div class="space-y-4">
+                         <div class="tip-item">
+                            <div class="tip-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 21z" /></svg></div>
+                            <div>
+                                 <h3 class="font-bold text-blue-800">신용카드 vs 체크카드 전략</h3>
+                                 <p class="text-sm text-gray-700">총 급여의 25%까지는 혜택이 많은 신용카드를 사용하고, 25%를 초과하는 금액부터는 공제율이 2배 높은(신용카드 15%, 체크/현금 30%) 체크카드나 현금영수증을 집중적으로 사용하면 소득공제에 유리합니다.</p>
+                            </div>
+                         </div>
+                         <div class="tip-item">
+                            <div class="tip-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" /></svg></div>
+                            <div>
+                                 <h3 class="font-bold text-blue-800">연금저축/IRP는 최고의 절세 상품</h3>
+                                 <p class="text-sm text-gray-700">연금저축과 IRP 개인형 퇴직연금을 합쳐 연 900만원까지 납입하면 최대 148.5만원(총급여 5,500만원 이하 16.5%, 초과 13.2%)의 세액공제를 받을 수 있습니다. 노후 준비와 절세를 동시에 잡는 가장 효과적인 방법입니다.</p>
+                            </div>
+                         </div>
+                          <div class="tip-item">
+                            <div class="tip-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg></div>
+                            <div>
+                                 <h3 class="font-bold text-blue-800">놓치기 쉬운 의료비 공제</h3>
+                                 <p class="text-sm text-gray-700">부양가족의 의료비는 나이/소득 요건과 관계없이 공제 가능합니다. 부모님이 소득이 있으셔도, 내가 지출한 부모님 의료비는 공제받을 수 있습니다. 시력 교정용 안경/콘택트렌즈(1인당 50만원 한도), 실비보험금을 수령한 의료비는 제외하고 신청해야 합니다.</p>
+                            </div>
+                         </div>
+                         <div class="tip-item">
+                            <div class="tip-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M15 8.25H9m6 3H9m3 6l-3-3h1.5a3 3 0 100-6M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div>
+                             <div>
+                                 <h3 class="font-bold text-blue-800">월세액 세액공제</h3>
+                                 <p class="text-sm text-gray-700">총급여 7,000만원 이하 무주택 세대주 근로자가 국민주택규모 이하 주택을 임차한 경우, 연 750만원 한도로 월세액의 15% 또는 17%(총급여 5,500만원 이하)를 공제받을 수 있습니다. 임대차계약서 사본과 월세 이체 증빙 서류를 꼭 챙기세요.</p>
+                            </div>
+                         </div>
+                     </div>
+                 </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const app = {
+                dependents: [],
+                
+                init() {
+                    this.cacheDOM();
+                    this.bindEvents();
+                },
+                
+                cacheDOM() {
+                    // Buttons
+                    this.addDepBtn = document.getElementById('add-dependent-btn');
+                    this.saveDepBtn = document.getElementById('save-dependent-btn');
+                    this.cancelDepBtn = document.getElementById('cancel-dependent-btn');
+                    this.calculateBtn = document.getElementById('calculate-btn');
+
+                    // Forms & Sections
+                    this.depForm = document.getElementById('dependent-form');
+                    this.depList = document.getElementById('dependents-list');
+                    this.resultSection = document.getElementById('result-section');
+                    this.tipsSection = document.getElementById('tips-section');
+                    
+                    // Dependent Form Inputs
+                    this.depRelation = document.getElementById('dep-relation');
+                    this.depAge = document.getElementById('dep-age');
+                    this.depIncome = document.getElementById('dep-income');
+                    this.depDisabled = document.getElementById('dep-disabled');
+                    this.depSingleParent = document.getElementById('dep-single-parent');
+
+                    // Main Inputs
+                    this.grossIncome = document.getElementById('gross-income');
+                    this.prepaidTax = document.getElementById('prepaid-tax');
+                    this.nationalPension = document.getElementById('national-pension');
+                    this.healthInsurance = document.getElementById('health-insurance');
+                    this.generalInsurance = document.getElementById('general-insurance');
+                    this.medicalExpenses = document.getElementById('medical-expenses');
+                    this.educationExpenses = document.getElementById('education-expenses');
+                    this.donations = document.getElementById('donations');
+                    this.pensionSavings = document.getElementById('pension-savings');
+                    this.creditCard = document.getElementById('credit-card');
+                    this.debitCard = document.getElementById('debit-card');
+                    this.marketTransport = document.getElementById('market-transport');
+                    
+                    // Result Display
+                    this.res = {
+                        grossIncome: document.getElementById('res-gross-income'),
+                        earnedIncomeDeduction: document.getElementById('res-earned-income-deduction'),
+                        earnedIncome: document.getElementById('res-earned-income'),
+                        totalIncomeDeduction: document.getElementById('res-total-income-deduction'),
+                        taxBase: document.getElementById('res-tax-base'),
+                        calculatedTax: document.getElementById('res-calculated-tax'),
+                        totalTaxCredit: document.getElementById('res-total-tax-credit'),
+                        finalTax: document.getElementById('res-final-tax'),
+                        prepaidTax: document.getElementById('res-prepaid-tax'),
+                        finalResultBox: document.getElementById('final-result-box'),
+                        finalResultLabel: document.getElementById('final-result-label'),
+                        finalResultAmount: document.getElementById('final-result-amount'),
+                    };
+                },
+
+                bindEvents() {
+                    this.addDepBtn.addEventListener('click', () => this.toggleDependentForm(true));
+                    this.cancelDepBtn.addEventListener('click', () => this.toggleDependentForm(false));
+                    this.saveDepBtn.addEventListener('click', () => this.addDependent());
+                    this.calculateBtn.addEventListener('click', () => this.calculate());
+                },
+                
+                toggleDependentForm(show) {
+                    if (show) {
+                        this.depForm.classList.remove('hidden');
+                        this.addDepBtn.classList.add('hidden');
+                    } else {
+                        this.depForm.classList.add('hidden');
+                        this.addDepBtn.classList.remove('hidden');
+                        this.resetDependentForm();
+                    }
+                },
+
+                resetDependentForm() {
+                    this.depRelation.value = 'spouse';
+                    this.depAge.value = '';
+                    this.depIncome.value = '';
+                    this.depDisabled.checked = false;
+                    this.depSingleParent.checked = false;
+                },
+
+                addDependent() {
+                    const dependent = {
+                        id: Date.now(),
+                        relation: this.depRelation.value,
+                        relationText: this.depRelation.options[this.depRelation.selectedIndex].text,
+                        age: parseInt(this.depAge.value) || 0,
+                        income: parseInt(this.depIncome.value) || 0,
+                        isDisabled: this.depDisabled.checked,
+                        isSingleParent: this.depSingleParent.checked,
+                    };
+
+                    // 소득 기준 체크 (근로소득만 있을 경우 500만원 초과 시 제외, 그 외 100만원)
+                    // 여기서는 편의상 총소득 100만원 기준으로만 체크합니다.
+                    if (dependent.income > 1000000) {
+                         alert('연간 총소득액이 100만원을 초과하여 인적공제 대상에서 제외됩니다.\n(단, 근로소득만 있는 경우 총급여 500만원까지 가능)');
+                    }
+                    
+                    this.dependents.push(dependent);
+                    this.renderDependents();
+                    this.toggleDependentForm(false);
+                },
+                
+                removeDependent(id) {
+                    this.dependents = this.dependents.filter(dep => dep.id !== id);
+                    this.renderDependents();
+                },
+
+                renderDependents() {
+                    this.depList.innerHTML = '';
+                    if (this.dependents.length === 0) {
+                        this.depList.innerHTML = '<p class="text-sm text-center text-gray-500">추가된 부양가족이 없습니다.</p>';
+                        return;
+                    }
+                    
+                    this.dependents.forEach(dep => {
+                        const div = document.createElement('div');
+                        div.className = 'flex justify-between items-center p-3 bg-gray-100 rounded-md';
+                        let tags = '';
+                        if (dep.income > 1000000) tags += `<span class="text-xs bg-red-200 text-red-800 font-semibold mr-2 px-2.5 py-0.5 rounded">소득초과</span>`;
+                        if (dep.isDisabled) tags += `<span class="text-xs bg-green-200 text-green-800 font-semibold mr-2 px-2.5 py-0.5 rounded">장애인</span>`;
+                        if (dep.isSingleParent) tags += `<span class="text-xs bg-yellow-200 text-yellow-800 font-semibold mr-2 px-2.5 py-0.5 rounded">한부모</span>`;
+                        
+                        div.innerHTML = `
+                            <div>
+                                <span class="font-semibold">${dep.relationText}</span>
+                                <span class="text-gray-600 text-sm">(만 ${dep.age}세, 소득 ${dep.income.toLocaleString()}원)</span>
+                            </div>
+                            <div>
+                                ${tags}
+                                <button class="remove-dep-btn text-red-500 hover:text-red-700 font-bold" data-id="${dep.id}">삭제</button>
+                            </div>
+                        `;
+                        this.depList.appendChild(div);
+                    });
+                    
+                    document.querySelectorAll('.remove-dep-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => this.removeDependent(parseInt(e.target.dataset.id)));
+                    });
+                },
+
+                // 헬퍼 함수
+                num(id) {
+                    return parseInt(document.getElementById(id).value) || 0;
+                },
+
+                format(value) {
+                    return Math.round(value).toLocaleString() + '원';
+                },
+
+                // 계산 로직
+                calculate() {
+                    const grossIncome = this.num('gross-income');
+                    if (grossIncome === 0) {
+                        alert('총 급여액을 입력해주세요.');
+                        return;
+                    }
+
+                    // 1. 근로소득공제
+                    const earnedIncomeDeduction = this.getEarnedIncomeDeduction(grossIncome);
+                    const earnedIncome = Math.max(0, grossIncome - earnedIncomeDeduction);
+
+                    // 2. 소득공제
+                    const incomeDeductions = this.getIncomeDeductions(grossIncome, earnedIncome);
+                    const totalIncomeDeduction = Object.values(incomeDeductions).reduce((a, b) => a + b, 0);
+                    
+                    // 3. 과세표준
+                    const taxBase = Math.max(0, earnedIncome - totalIncomeDeduction);
+
+                    // 4. 산출세액
+                    const calculatedTax = this.getCalculatedTax(taxBase);
+                    
+                    // 5. 세액공제
+                    const taxCredits = this.getTaxCredits(grossIncome, calculatedTax);
+                    const totalTaxCredit = Object.values(taxCredits).reduce((a, b) => a + b, 0);
+
+                    // 6. 결정세액
+                    const finalTax = Math.max(0, calculatedTax - totalTaxCredit);
+
+                    // 7. 최종 환급/납부액
+                    const prepaidTax = this.num('prepaid-tax');
+                    const refundAmount = prepaidTax - finalTax;
+
+                    // 결과 표시
+                    this.displayResults({grossIncome, earnedIncomeDeduction, earnedIncome, totalIncomeDeduction, taxBase, calculatedTax, totalTaxCredit, finalTax, prepaidTax, refundAmount});
+                },
+
+                getEarnedIncomeDeduction(income) {
+                    if (income <= 5000000) return income * 0.7;
+                    if (income <= 15000000) return 3500000 + (income - 5000000) * 0.4;
+                    if (income <= 45000000) return 7500000 + (income - 15000000) * 0.15;
+                    if (income <= 100000000) return 12000000 + (income - 45000000) * 0.05;
+                    return 14750000 + (income - 100000000) * 0.02;
+                },
+
+                getIncomeDeductions(grossIncome, earnedIncome) {
+                    const deductions = {
+                        personal: 0,
+                        pension: 0,
+                        insurance: 0,
+                        creditCard: 0,
+                    };
+                    
+                    // 인적공제
+                    let personalDeduction = 1500000; // 본인
+                    let singleParentDeduction = 0;
+                    this.dependents.forEach(d => {
+                         if (d.income > 1000000) return; // 소득기준 초과 시 제외
+                         
+                         let isValid = false;
+                         if (d.relation === 'spouse') isValid = true;
+                         if (d.relation === 'child' && d.age <= 20) isValid = true;
+                         if (d.relation === 'parent' && d.age >= 60) isValid = true;
+                         if (d.relation === 'sibling' && (d.age <= 20 || d.age >= 60)) isValid = true;
+
+                         if(isValid) {
+                             personalDeduction += 1500000; // 기본공제
+                             if (d.age >= 70) personalDeduction += 1000000; // 경로우대
+                             if (d.isDisabled) personalDeduction += 2000000; // 장애인
+                         }
+                         if (d.isSingleParent) singleParentDeduction = 1000000;
+                    });
+                    deductions.personal = personalDeduction + singleParentDeduction;
+
+                    // 연금보험료 공제 (전액)
+                    deductions.pension = this.num('national-pension');
+                    
+                    // 특별소득공제 (건강/고용보험, 전액)
+                    deductions.insurance = this.num('health-insurance');
+
+                    // 신용카드 등 사용금액 공제
+                    const creditCardUsage = this.num('credit-card');
+                    const debitCardUsage = this.num('debit-card');
+                    const marketTransportUsage = this.num('market-transport');
+                    const totalCardUsage = creditCardUsage + debitCardUsage + marketTransportUsage;
+                    
+                    const cardThreshold = grossIncome * 0.25;
+                    if (totalCardUsage > cardThreshold) {
+                        const usageOverThreshold = totalCardUsage - cardThreshold;
+                        let deductibleAmount = 0;
+                        let remainingUsage = usageOverThreshold;
+
+                        // 공제율 높은 순서대로 차감
+                        const marketDeductible = Math.min(marketTransportUsage, remainingUsage);
+                        deductibleAmount += marketDeductible * 0.4;
+                        remainingUsage -= marketDeductible;
+
+                        const debitDeductible = Math.min(debitCardUsage, remainingUsage);
+                        deductibleAmount += debitDeductible * 0.3;
+                        remainingUsage -= debitDeductible;
+
+                        const creditDeductible = Math.min(creditCardUsage, remainingUsage);
+                        deductibleAmount += creditDeductible * 0.15;
+                        
+                        let deductionLimit = 3000000;
+                        if (grossIncome > 120000000) deductionLimit = 2000000;
+                        else if (grossIncome > 70000000) deductionLimit = 2500000;
+                        
+                        deductions.creditCard = Math.min(deductibleAmount, deductionLimit);
+                    }
+                    
+                    return deductions;
+                },
+
+                getCalculatedTax(taxBase) {
+                    if (taxBase <= 14000000) return taxBase * 0.06;
+                    if (taxBase <= 50000000) return 840000 + (taxBase - 14000000) * 0.15;
+                    if (taxBase <= 88000000) return 6240000 + (taxBase - 50000000) * 0.24;
+                    if (taxBase <= 150000000) return 15360000 + (taxBase - 88000000) * 0.35;
+                    if (taxBase <= 300000000) return 37060000 + (taxBase - 150000000) * 0.38;
+                    if (taxBase <= 500000000) return 94060000 + (taxBase - 300000000) * 0.40;
+                    if (taxBase <= 1000000000) return 174060000 + (taxBase - 500000000) * 0.42;
+                    return 384060000 + (taxBase - 1000000000) * 0.45;
+                },
+
+                getTaxCredits(grossIncome, calculatedTax) {
+                    const credits = {
+                        earnedIncome: 0,
+                        child: 0,
+                        insurance: 0,
+                        medical: 0,
+                        education: 0,
+                        donation: 0,
+                        pension: 0,
+                    };
+
+                    // 근로소득 세액공제
+                    let creditLimit = 740000;
+                    if (grossIncome > 33000000) creditLimit = 740000 - (grossIncome - 33000000) * 0.008;
+                    if (grossIncome > 70000000) creditLimit = 660000;
+                    creditLimit = Math.max(500000, creditLimit);
+                    
+                    let earnedIncomeCredit = 0;
+                    if (calculatedTax <= 1300000) {
+                        earnedIncomeCredit = calculatedTax * 0.55;
+                    } else {
+                        earnedIncomeCredit = 715000 + (calculatedTax - 1300000) * 0.30;
+                    }
+                    credits.earnedIncome = Math.min(earnedIncomeCredit, creditLimit);
+                    
+                    // 자녀 세액공제
+                    const children = this.dependents.filter(d => d.relation === 'child' && d.income <= 1000000 && d.age <= 20);
+                    if (children.length === 1) credits.child = 150000;
+                    if (children.length === 2) credits.child = 300000;
+                    if (children.length >= 3) credits.child = 300000 + (children.length - 2) * 300000;
+
+                    // 보험료 세액공제 (한도 100만원의 12%)
+                    credits.insurance = Math.min(this.num('general-insurance'), 1000000) * 0.12;
+                    
+                    // 의료비 세액공제 (총급여 3% 초과분의 15%)
+                    const medicalThreshold = grossIncome * 0.03;
+                    const medicalSpending = this.num('medical-expenses');
+                    if (medicalSpending > medicalThreshold) {
+                         credits.medical = (medicalSpending - medicalThreshold) * 0.15;
+                    }
+                    
+                    // 교육비 세액공제 (지출액의 15%)
+                    // 한도: 본인 전액, 취학전/초중고 300만원, 대학생 900만원
+                    // 여기서는 편의상 통합 입력으로 가정
+                    credits.education = this.num('education-expenses') * 0.15;
+                    
+                    // 기부금 세액공제
+                    const donations = this.num('donations');
+                    if(donations > 0) {
+                        const rate = donations <= 10000000 ? 0.15 : 0.30;
+                        credits.donation = donations * rate;
+                    }
+
+                    // 연금계좌 세액공제
+                    const pensionSavings = this.num('pension-savings');
+                    const pensionLimit = 9000000;
+                    const pensionRate = grossIncome <= 55000000 ? 0.15 : 0.12; // 지방소득세 제외
+                    credits.pension = Math.min(pensionSavings, pensionLimit) * pensionRate;
+
+                    return credits;
+                },
+
+                displayResults(data) {
+                    this.res.grossIncome.textContent = this.format(data.grossIncome);
+                    this.res.earnedIncomeDeduction.textContent = `- ${this.format(data.earnedIncomeDeduction)}`;
+                    this.res.earnedIncome.textContent = this.format(data.earnedIncome);
+                    this.res.totalIncomeDeduction.textContent = `- ${this.format(data.totalIncomeDeduction)}`;
+                    this.res.taxBase.textContent = this.format(data.taxBase);
+                    this.res.calculatedTax.textContent = this.format(data.calculatedTax);
+                    this.res.totalTaxCredit.textContent = `- ${this.format(data.totalTaxCredit)}`;
+                    this.res.finalTax.textContent = this.format(data.finalTax);
+                    this.res.prepaidTax.textContent = this.format(data.prepaidTax);
+                    
+                    if (data.refundAmount >= 0) {
+                        this.res.finalResultBox.className = 'mt-6 p-6 text-center rounded-lg bg-blue-100 text-blue-800';
+                        this.res.finalResultLabel.textContent = '🎉 예상 환급액';
+                        this.res.finalResultAmount.textContent = this.format(data.refundAmount);
+                    } else {
+                        this.res.finalResultBox.className = 'mt-6 p-6 text-center rounded-lg bg-red-100 text-red-800';
+                        this.res.finalResultLabel.textContent = '⚠️ 예상 추가 납부액';
+                        this.res.finalResultAmount.textContent = this.format(Math.abs(data.refundAmount));
+                    }
+
+                    this.resultSection.classList.remove('hidden');
+                    this.tipsSection.classList.remove('hidden');
+                    window.scrollTo({ top: this.resultSection.offsetTop - 20, behavior: 'smooth' });
+                }
+            };
+            
+            app.init();
+        });
+    </script>
+</body>
+</html>
